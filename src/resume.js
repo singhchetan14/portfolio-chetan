@@ -19,12 +19,13 @@ try {
 
 function finishBoot() {
   boot.classList.add('done');
+  setTimeout(() => boot.remove(), 500);
   root.classList.add('booted');
   typePrompt();
 }
 
 if (seen || reduce) {
-  boot.classList.add('done');
+  boot.remove();
   root.classList.add('booted');
   typePrompt(true);
 } else {

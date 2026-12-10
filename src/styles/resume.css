@@ -5,7 +5,7 @@
   --r-panel: #13151a;
   --r-tool: #1a1d23;
   --r-ink: #edede8;
-  --r-dim: #6b7079;
+  --r-dim: #8a8f98;
   --r-mid: #8c9097;
   background-color: #161616;
   background-image:
@@ -269,9 +269,9 @@
 .toolbar a {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: -6px;
+  width: 32px;
+  height: 32px;
+  margin: -8px -4px;
   border-radius: 8px;
   color: var(--r-mid);
   transition: color 0.2s, background-color 0.2s;
