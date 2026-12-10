@@ -1080,8 +1080,14 @@ body {
     justify-content: space-between;
   }
   .game {
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 4 / 3;
+    margin: 0 -16px;
+    border-radius: 0;
+    max-height: 78svh;
   }
+  .poster-label { top: 4%; left: 16px; }
+  .play-btn { font-size: 16px; padding: 9px 22px 9px 9px; }
+  .play-icon { width: 40px; height: 40px; }
   .footer {
     flex-direction: column;
   }

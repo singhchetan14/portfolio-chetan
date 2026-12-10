@@ -7,19 +7,19 @@
  * pre-rendered once, so each frame is a handful of drawImage and fillRect calls.
  */
 
-const H = 416; // logical height; width follows the container's aspect ratio
 const GROUND = 298;
 const PLAYER = 21;
 const GRAVITY = 2600;
-const JUMP_V = 830;
-const JUMP_CUT = 0.45; // releasing early shortens the jump
+const JUMP_V = 740; // a quick tap clears everything
+const HOLD_GRAVITY = 0.5; // holding floats a little higher
+const HOLD_MAX = 0.2;
 const BASE_SPEED = 330; // px per second at ×1
 const HOP_PX = 30; // one "hop" per 30px travelled
 const LEVEL_EVERY = 100;
 const LEVEL_STEP = 0.06;
 const MAX_MULT = 2.2;
-const COYOTE = 0.08;
-const BUFFER = 0.12;
+const COYOTE = 0.1;
+const BUFFER = 0.15;
 
 const C = {
   bg: '#161616',
@@ -59,6 +59,11 @@ function rng(seed) {
 }
 
 export function mountPacketRun(host, { reducedMotion = false } = {}) {
+  // Touch screens get a gentler game: a little slower and more forgiving hitboxes.
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const SPEED_SCALE = touch ? 0.86 : 1;
+  const EASE = touch ? 2 : 0;
+
   const canvas = document.createElement('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Packet Run game. Press space or tap to jump.');
@@ -67,6 +72,8 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
   const ctx = canvas.getContext('2d', { alpha: false });
 
   let W = 832;
+  let H = 416; // logical height; 352 on phones so everything draws larger
+  let UI = 1; // HUD text scale
   let scale = 1;
   let dpr = 1;
   const sprites = {};
@@ -81,12 +88,14 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
   const s = {
     state: 'ready', // ready | running | paused | over
     t: 0,
+    time: 0,
     dist: 0,
     hops: 0,
     level: 0,
     mult: 1,
     py: GROUND - PLAYER,
     vy: 0,
+    holdT: 0,
     rot: 0,
     grounded: true,
     sinceGround: 0,
@@ -140,27 +149,161 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
       sprites.fw[h] = c;
     }
 
-    // Malware boxes in two sizes.
-    sprites.mw = {};
-    for (const size of [28, 32]) {
-      const [c, g] = makeCanvas(size, size, dpr);
-      g.fillStyle = C.bg;
-      g.strokeStyle = 'rgba(242, 242, 240, 0.85)';
+    // Malware bug: a beetle with two leg frames so it scuttles.
+    sprites.bug = [0, 1].map((frame) => {
+      const w = 36, h = 26;
+      const [c, g] = makeCanvas(w, h, dpr);
+      g.strokeStyle = 'rgba(242, 242, 240, 0.75)';
       g.lineWidth = 1.4;
-      roundRect(g, 0.7, 0.7, size - 1.4, size - 1.4, 3);
-      g.fill();
+      g.lineCap = 'round';
+      g.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const x = 11 + i * 7;
+        const k = (i + frame) % 2 ? 3 : -3;
+        g.moveTo(x, 16);
+        g.lineTo(x + k, 25);
+      }
+      // antennae
+      g.moveTo(29, 9);
+      g.lineTo(34, 3);
+      g.moveTo(29, 11);
+      g.lineTo(35, 8);
       g.stroke();
-      g.strokeStyle = C.ink;
+      g.fillStyle = 'rgba(242, 242, 240, 0.92)';
+      g.beginPath();
+      g.ellipse(17, 13, 12, 8.5, 0, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.arc(29, 12, 4.5, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(22, 22, 22, 0.85)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(17, 5);
+      g.lineTo(17, 21);
+      g.stroke();
+      g.fillStyle = '#161616';
+      for (const [x, y] of [[11, 10], [22, 10], [12, 16], [21, 16]]) {
+        g.beginPath();
+        g.arc(x, y, 1.6, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = C.green;
+      g.beginPath();
+      g.arc(30.5, 11, 1.3, 0, Math.PI * 2);
+      g.fill();
+      return c;
+    });
+
+    // Circuit trees: a trunk that branches into traces ending in nodes.
+    sprites.tree = {};
+    for (const h of [56, 72]) {
+      const w = 44;
+      const [c, g] = makeCanvas(w, h, dpr);
+      const cx = w / 2;
+      g.strokeStyle = 'rgba(242, 242, 240, 0.9)';
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(cx, h);
+      g.lineTo(cx, h * 0.3);
+      g.stroke();
+      g.lineWidth = 1.6;
+      const branches = [
+        [0.72, -1, 0.5], [0.6, 1, 0.42], [0.5, -1, 0.3], [0.4, 1, 0.22], [0.3, -1, 0.12], [0.3, 1, 0.1],
+      ];
+      const nodes = [[cx, h * 0.3 - 6]];
+      g.beginPath();
+      g.moveTo(cx, h * 0.3);
+      g.lineTo(cx, h * 0.3 - 6);
+      for (const [yy, dir, ty] of branches) {
+        const y0 = h * yy;
+        const x1 = cx + dir * 8;
+        const y1 = y0 - 6;
+        const x2 = cx + dir * 17;
+        const y2 = h * ty + 4;
+        g.moveTo(cx, y0);
+        g.lineTo(x1, y1);
+        g.lineTo(x2, Math.min(y1, y2 + 6));
+        g.lineTo(x2, y2);
+        nodes.push([x2, y2]);
+      }
+      g.stroke();
+      g.fillStyle = '#161616';
+      g.strokeStyle = 'rgba(242, 242, 240, 0.95)';
+      g.lineWidth = 1.4;
+      nodes.forEach(([x, y], i) => {
+        g.beginPath();
+        g.arc(x, y, i === 0 ? 3.6 : 3, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      });
+      g.fillStyle = C.green;
+      g.beginPath();
+      g.arc(nodes[0][0], nodes[0][1], 1.6, 0, Math.PI * 2);
+      g.fill();
+      // roots
+      g.strokeStyle = 'rgba(242, 242, 240, 0.5)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(cx - 9, h);
+      g.lineTo(cx, h - 6);
+      g.lineTo(cx + 9, h);
+      g.stroke();
+      sprites.tree[h] = c;
+    }
+
+    // Server rack with blinking LEDs (two frames).
+    sprites.rack = [0, 1].map((frame) => {
+      const w = 28, h = 54;
+      const [c, g] = makeCanvas(w, h, dpr);
+      g.fillStyle = 'rgba(242, 242, 240, 0.9)';
+      roundRect(g, 0, 0, w, h, 3);
+      g.fill();
+      for (let i = 0; i < 5; i++) {
+        const y = 4 + i * 10;
+        g.fillStyle = '#1d1d1f';
+        roundRect(g, 3, y, w - 6, 7, 1.5);
+        g.fill();
+        g.fillStyle = (i + frame) % 2 ? C.green : 'rgba(242, 242, 240, 0.35)';
+        g.fillRect(6, y + 3, 2, 2);
+        g.fillStyle = 'rgba(242, 242, 240, 0.25)';
+        g.fillRect(12, y + 3, 10, 1);
+      }
+      return c;
+    });
+
+    // Virus: a spiky capsule that rolls.
+    {
+      const d = 30;
+      const [c, g] = makeCanvas(d, d, dpr);
+      const r = d / 2;
+      g.translate(r, r);
+      g.strokeStyle = 'rgba(242, 242, 240, 0.9)';
+      g.fillStyle = 'rgba(242, 242, 240, 0.9)';
       g.lineWidth = 1.6;
       g.lineCap = 'round';
-      const m = size * 0.32;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(Math.cos(a) * 8, Math.sin(a) * 8);
+        g.lineTo(Math.cos(a) * 12.5, Math.sin(a) * 12.5);
+        g.stroke();
+        g.beginPath();
+        g.arc(Math.cos(a) * 13, Math.sin(a) * 13, 1.8, 0, Math.PI * 2);
+        g.fill();
+      }
       g.beginPath();
-      g.moveTo(m, m);
-      g.lineTo(size - m, size - m);
-      g.moveTo(size - m, m);
-      g.lineTo(m, size - m);
-      g.stroke();
-      sprites.mw[size] = c;
+      g.arc(0, 0, 8.5, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#161616';
+      for (const [x, y] of [[-3, -2], [3, 1], [-1, 4]]) {
+        g.beginPath();
+        g.arc(x, y, 1.5, 0, Math.PI * 2);
+        g.fill();
+      }
+      sprites.virus = c;
     }
 
     // Background network topology: one wide tile that loops.
@@ -209,6 +352,9 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
     const rect = host.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     dpr = Math.min(2, window.devicePixelRatio || 1);
+    const narrow = rect.width < 640;
+    H = narrow ? 352 : 416;
+    UI = narrow ? 1.35 : 1;
     W = Math.round((H * rect.width) / rect.height);
     scale = rect.width / W;
     canvas.width = Math.round(rect.width * dpr);
@@ -251,6 +397,7 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
   function jump() {
     if (s.grounded || s.sinceGround < COYOTE) {
       s.vy = -JUMP_V;
+      s.holdT = 0;
       s.grounded = false;
       s.sinceGround = COYOTE;
       s.buffered = -1;
@@ -273,7 +420,6 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
 
   function release() {
     s.holding = false;
-    if (s.state === 'running' && s.vy < -JUMP_V * 0.35) s.vy *= JUMP_CUT;
   }
 
   function pause() {
@@ -314,17 +460,32 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
 
   const playerX = () => Math.round(Math.min(W * 0.275, 229));
 
+  // Obstacle catalogue: size, hitbox insets (forgiving at the edges) and label.
+  const KINDS = [
+    { kind: 'fw', weight: 3, make: () => { const h = Math.random() < 0.6 ? 44 : 62; return { w: 30, h, ix: 2, it: 2, label: 'FIREWALL' }; } },
+    { kind: 'bug', weight: 3, make: () => ({ w: 36, h: 26, ix: 4, it: 5, label: 'MALWARE' }) },
+    { kind: 'tree', weight: 2, make: () => { const h = Math.random() < 0.6 ? 56 : 72; return { w: 44, h, ix: 10, it: 6, label: 'ROUTE TREE' }; } },
+    { kind: 'rack', weight: 2, make: () => ({ w: 28, h: 54, ix: 2, it: 2, label: 'ROGUE SERVER' }) },
+    { kind: 'virus', weight: 2, make: () => ({ w: 30, h: 30, ix: 5, it: 5, label: 'VIRUS' }) },
+  ];
+  const TOTAL_WEIGHT = KINDS.reduce((n, k) => n + k.weight, 0);
+
   function spawn() {
-    const kind = Math.random() < 0.55 ? 'fw' : 'mw';
-    if (kind === 'fw') {
-      const h = Math.random() < 0.6 ? 44 : 62;
-      s.obstacles.push({ kind, x: W + 20, w: 30, h });
-    } else {
-      const size = Math.random() < 0.5 ? 28 : 32;
-      s.obstacles.push({ kind, x: W + 20, w: size, h: size });
+    let roll = Math.random() * TOTAL_WEIGHT;
+    let pick = KINDS[0];
+    for (const k of KINDS) {
+      roll -= k.weight;
+      if (roll <= 0) {
+        pick = k;
+        break;
+      }
     }
+    // Tall obstacles only once the player has warmed up.
+    let o = { kind: pick.kind, x: W + 20, ...pick.make() };
+    if (s.hops < 60 && o.h > 60) o = { kind: 'fw', x: W + 20, w: 30, h: 44, ix: 2, it: 2, label: 'FIREWALL' };
+    s.obstacles.push(o);
     // Gap scales with speed so every gap stays clearable.
-    const speed = BASE_SPEED * s.mult;
+    const speed = BASE_SPEED * SPEED_SCALE * s.mult;
     const air = (2 * JUMP_V) / GRAVITY; // seconds in the air
     const minGap = speed * air + 70;
     s.nextGap = minGap + Math.random() * speed * 0.9;
@@ -333,6 +494,7 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
   /* ---------- Update ---------- */
   function update(dt) {
     s.t += dt;
+    s.time += dt;
     if (s.flash > 0) s.flash -= dt;
     if (s.shake > 0) s.shake -= dt;
 
@@ -346,7 +508,7 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
 
     if (s.state !== 'running') return;
 
-    const speed = BASE_SPEED * s.mult;
+    const speed = BASE_SPEED * SPEED_SCALE * s.mult;
     const dx = speed * dt;
     s.dist += dx;
     s.hops += dx / HOP_PX;
@@ -359,7 +521,9 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
     }
 
     // Player physics
-    s.vy += GRAVITY * dt;
+    s.holdT += dt;
+    const floaty = s.holding && s.vy < 0 && s.holdT < HOLD_MAX;
+    s.vy += GRAVITY * (floaty ? HOLD_GRAVITY : 1) * dt;
     s.py += s.vy * dt;
     if (s.py >= GROUND - PLAYER) {
       s.py = GROUND - PLAYER;
@@ -396,12 +560,13 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
     s.obstacles = s.obstacles.filter((o) => o.x + o.w > -40);
 
     // Collision with a small forgiveness margin
-    const px = playerX() + 3;
-    const py = s.py + 3;
-    const ps = PLAYER - 6;
+    const m = 3 + EASE;
+    const px = playerX() + m;
+    const py = s.py + m;
+    const ps = PLAYER - m * 2;
     for (const o of s.obstacles) {
       const oy = GROUND - o.h;
-      if (px < o.x + o.w - 2 && px + ps > o.x + 2 && py + ps > oy + 2) {
+      if (px < o.x + o.w - o.ix && px + ps > o.x + o.ix && py + ps > oy + o.it) {
         die();
         break;
       }
@@ -458,14 +623,25 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
     }
     ctx.fill();
     ctx.stroke();
-    text('eth0  →  gateway', 19, GROUND + 20, `7.6px ${MONO}`, 'rgba(242, 242, 240, 0.3)', 'left', 0.45);
+    text('eth0  →  gateway', 19, GROUND + 20, `${7.6 * UI}px ${MONO}`, 'rgba(242, 242, 240, 0.3)', 'left', 0.45);
 
     // Obstacles and labels
+    const blink = Math.floor(s.time * 4) % 2;
+    const legs = Math.floor(s.dist / 14) % 2;
     for (const o of s.obstacles) {
       const y = GROUND - o.h;
       if (o.kind === 'fw') ctx.drawImage(sprites.fw[o.h], o.x, y, o.w, o.h);
-      else ctx.drawImage(sprites.mw[o.w], o.x, y, o.w, o.h);
-      text(o.kind === 'fw' ? 'FW' : 'MALWARE', o.x + o.w / 2, GROUND + 20, `6.9px ${MONO}`, 'rgba(242, 242, 240, 0.5)', 'center');
+      else if (o.kind === 'bug') ctx.drawImage(sprites.bug[legs], o.x, y, o.w, o.h);
+      else if (o.kind === 'tree') ctx.drawImage(sprites.tree[o.h], o.x, y, o.w, o.h);
+      else if (o.kind === 'rack') ctx.drawImage(sprites.rack[blink], o.x, y, o.w, o.h);
+      else if (o.kind === 'virus') {
+        ctx.save();
+        ctx.translate(o.x + o.w / 2, y + o.h / 2);
+        if (!reducedMotion) ctx.rotate(-(o.x / (o.w / 2)));
+        ctx.drawImage(sprites.virus, -o.w / 2, -o.h / 2, o.w, o.h);
+        ctx.restore();
+      }
+      text(o.label, o.x + o.w / 2, GROUND + 20, `${6.9 * UI}px ${MONO}`, 'rgba(242, 242, 240, 0.5)', 'center', 0.3);
     }
 
     // Trail
@@ -498,15 +674,20 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
   }
 
   function drawHud() {
-    text('PACKET RUN', 19, 28, `8.3px ${MONO}`, 'rgba(242, 242, 240, 0.55)', 'left', 1);
-
     const hops = Math.floor(s.hops);
-    text(hops.toLocaleString('en-US'), W / 2, 30, `500 19.4px ${SANS}`, C.ink, 'center');
-    text('HOPS', W / 2, 44, `6.9px ${MONO}`, 'rgba(242, 242, 240, 0.45)', 'center', 0.7);
+    if (UI === 1) {
+      text('PACKET RUN', 19, 28, `8.3px ${MONO}`, 'rgba(242, 242, 240, 0.55)', 'left', 1);
+      text(hops.toLocaleString('en-US'), W / 2, 30, `500 19.4px ${SANS}`, C.ink, 'center');
+      text('HOPS', W / 2, 44, `6.9px ${MONO}`, 'rgba(242, 242, 240, 0.45)', 'center', 0.7);
+    } else {
+      // Phones: score on the left, speed on the right, nothing in the middle.
+      text(hops.toLocaleString('en-US'), 19, 36, `500 ${19.4 * UI}px ${SANS}`, C.ink, 'left');
+      text('HOPS', 19, 52, `${6.9 * UI}px ${MONO}`, 'rgba(242, 242, 240, 0.45)', 'left', 0.7);
+    }
 
     // Speed meter, best, pause
-    const rx = W - 146;
-    text(`SPEED ×${s.mult.toFixed(1)}`, rx, 27, `9px ${MONO}`, 'rgba(242, 242, 240, 0.7)');
+    const rx = W - 146 * UI;
+    text(`SPEED ×${s.mult.toFixed(1)}`, rx, 27, `${9 * UI}px ${MONO}`, 'rgba(242, 242, 240, 0.7)');
     ctx.fillStyle = 'rgba(242, 242, 240, 0.12)';
     roundRect(ctx, rx, 34.7, 76, 2, 1.4);
     ctx.fill();
@@ -514,7 +695,7 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
     ctx.fillStyle = C.green;
     roundRect(ctx, rx, 34.7, Math.max(2, 76 * prog), 2, 1.4);
     ctx.fill();
-    text(`BEST ${best.toLocaleString('en-US')}`, rx, 48, `6.9px ${MONO}`, 'rgba(242, 242, 240, 0.35)', 'left', 0.4);
+    text(`BEST ${best.toLocaleString('en-US')}`, rx, 48, `${6.9 * UI}px ${MONO}`, 'rgba(242, 242, 240, 0.35)', 'left', 0.4);
 
     const bx = W - 42;
     ctx.fillStyle = 'rgba(242, 242, 240, 0.08)';
@@ -533,23 +714,25 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
       ctx.fillRect(bx + 12.5, 23.5, 2.1, 8.3);
     }
 
-    text(
-      'TAP / SPACE  to jump      ·      speed rises every 100 hops',
-      W / 2,
-      H - 22,
-      `8.3px ${MONO}`,
-      'rgba(242, 242, 240, 0.4)',
-      'center',
-      0.5,
-    );
+    if (UI === 1) {
+      text(
+        'TAP / SPACE  to jump      ·      speed rises every 100 hops',
+        W / 2,
+        H - 22,
+        `${8.3 * UI}px ${MONO}`,
+        'rgba(242, 242, 240, 0.4)',
+        'center',
+        0.5,
+      );
+    }
 
     if (s.flash > 0 && s.state === 'running') {
       const a = Math.min(1, s.flash / 0.4);
-      text(`SPEED ×${s.mult.toFixed(1)}`, W / 2, 120, `500 13px ${MONO}`, `rgba(31, 157, 85, ${a})`, 'center', 2);
+      text(`SPEED ×${s.mult.toFixed(1)}`, W / 2, 120, `500 ${13 * UI}px ${MONO}`, `rgba(31, 157, 85, ${a})`, 'center', 2);
     }
 
     if (s.state === 'ready') {
-      overlay('Tap, click or press space to start', 'Hold to jump higher. Release early for a short hop.');
+      overlay('Tap, click or press space to start', 'Tap to jump. Hold for a little extra height.');
     } else if (s.state === 'paused') {
       overlay('Paused', 'Tap or press space to resume');
     } else if (s.state === 'over') {
@@ -562,10 +745,10 @@ export function mountPacketRun(host, { reducedMotion = false } = {}) {
 
   function overlay(title, sub) {
     ctx.fillStyle = 'rgba(22, 22, 22, 0.55)';
-    roundRect(ctx, W / 2 - 170, 128, 340, 62, 12);
+    roundRect(ctx, W / 2 - 170 * UI, 120, 340 * UI, 70 * UI, 12);
     ctx.fill();
-    text(title, W / 2, 155, `500 15px ${SANS}`, C.ink, 'center');
-    text(sub, W / 2, 175, `8.5px ${MONO}`, 'rgba(242, 242, 240, 0.55)', 'center', 0.3);
+    text(title, W / 2, 120 + 30 * UI, `500 ${15 * UI}px ${SANS}`, C.ink, 'center');
+    text(sub, W / 2, 120 + 52 * UI, `${8.5 * UI}px ${MONO}`, 'rgba(242, 242, 240, 0.55)', 'center', 0.3);
   }
 
   /* ---------- Loop: runs only while needed ---------- */
