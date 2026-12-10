@@ -5,7 +5,7 @@
  */
 import { copyText, toast } from './shared.js';
 
-const GH_USER = 'chetan2061';
+const GH_USER = 'singhchetan14';
 const EMAIL = 'chetansingh206111@gmail.com';
 
 let ghStats = null;

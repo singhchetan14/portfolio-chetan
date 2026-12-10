@@ -119,7 +119,7 @@ async function loadContributions() {
   if (ghLoaded) return;
   ghLoaded = true;
   try {
-    const res = await fetch('https://github-contributions-api.jogruber.de/v4/chetan2061?y=last');
+    const res = await fetch('https://github-contributions-api.jogruber.de/v4/singhchetan14?y=last');
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     const days = data.contributions ?? [];
