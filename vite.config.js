@@ -1,12 +1,16 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { seo } from './seo-plugin.js';
 
-// Relative base: the same build works on GitHub Pages (/portfolio/) and at a Cloudflare Pages root.
+// Relative base: the same build works at a domain root (Cloudflare Pages)
+// and under /chetan-portfolio/ (GitHub Pages). Set the live URL in site.config.js.
 export default defineConfig({
   base: './',
+  plugins: [seo()],
   build: {
     target: 'es2020',
     cssMinify: true,
+    assetsInlineLimit: 0,
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
