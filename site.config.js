@@ -10,7 +10,7 @@
  * CF_ANALYTICS_TOKEN (optional) turns on Cloudflare Web Analytics.
  * Copy the token from Cloudflare → Web Analytics → your site → "Manage site".
  */
-const raw = process.env.SITE_URL || 'https://singhchetan14.github.io/chetan-portfolio/';
+const raw = process.env.SITE_URL || 'https://singhchetan14.github.io/portfolio-chetan/';
 
 export const site = {
   url: raw.endsWith('/') ? raw : `${raw}/`,

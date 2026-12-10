@@ -30,7 +30,7 @@ Everything that needs the full address (canonical links, social previews, `sitem
 ## Deploy
 
 - **Cloudflare Pages:** build command `npm run build`, output directory `dist`. `404.html` and `_headers` (long caching for `/assets/`) are picked up automatically.
-- **GitHub Pages:** `.github/workflows/deploy.yml` builds and publishes on every push to `main`. In the repository settings, set Pages → Source to "GitHub Actions". The site is then served at `https://singhchetan14.github.io/chetan-portfolio/`.
+- **GitHub Pages:** `.github/workflows/deploy.yml` builds and publishes on every push to `master`. In the repository settings, set Pages → Source to "GitHub Actions". The site is then served at `https://singhchetan14.github.io/portfolio-chetan/`.
 
 ## Getting found on Google
 

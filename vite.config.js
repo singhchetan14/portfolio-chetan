@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { seo } from './seo-plugin.js';
 
 // Relative base: the same build works at a domain root (Cloudflare Pages)
-// and under /chetan-portfolio/ (GitHub Pages). Set the live URL in site.config.js.
+// and under /portfolio-chetan/ (GitHub Pages). Set the live URL in site.config.js.
 export default defineConfig({
   base: './',
   plugins: [seo()],
