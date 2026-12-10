@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>404 · Packet not found | Chetan Singh</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#161616" />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; }
+      body {
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #161616;
+        background-image: linear-gradient(to right, rgba(255,255,255,.04) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255,255,255,.04) 1px, transparent 1px);
+        background-size: 48px 48px;
+        color: #edede8;
+        font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .term {
+        width: min(560px, 100%);
+        padding: 28px;
+        border-radius: 16px;
+        background: #0b0c0f;
+        border: 1px solid rgba(237,237,232,.3);
+        font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+        animation: in .5s cubic-bezier(.22,1,.36,1) both;
+      }
+      @keyframes in { from { opacity: 0; transform: translateY(12px); } }
+      .head { display: flex; justify-content: space-between; font-size: 11px; color: #8c9097; letter-spacing: .03em; margin-bottom: 18px; }
+      p { font-size: 14px; margin-top: 10px; }
+      .err { color: #e5484d; }
+      .ok { color: #1f9d55; }
+      h1 { font: 600 44px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: -.03em; margin: 22px 0 8px; }
+      .sub { font-family: ui-sans-serif, system-ui, sans-serif; color: #9ba1a9; font-size: 15px; }
+      a {
+        display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; padding: 10px 16px;
+        border-radius: 999px; background: #edede8; color: #161616; font: 600 14px ui-sans-serif, system-ui, sans-serif;
+        text-decoration: none; transition: transform .2s;
+      }
+      a:hover { transform: translateY(-1px); }
+      .cursor { display: inline-block; width: 8px; height: 15px; background: #edede8; vertical-align: -2px; animation: b 1s steps(1) infinite; }
+      @keyframes b { 50% { opacity: 0; } }
+    </style>
+  </head>
+  <body>
+    <main class="term">
+      <div class="head"><span>CHETAN@HERALD TTY1</span><span>HTTP 404</span></div>
+      <p>&gt; GET <span id="path">/</span></p>
+      <p class="err">&gt; packet dropped: route not found</p>
+      <p>&gt; rerouting to gateway… <span class="ok">[ready]</span> <span class="cursor"></span></p>
+      <h1>Page not found.</h1>
+      <p class="sub">The page you asked for doesn't exist or has moved.</p>
+      <a id="home" href="/">← Back to home</a>
+    </main>
+    <script>
+      document.getElementById('path').textContent = location.pathname;
+      // Works at a domain root and under the GitHub Pages project path.
+      var base = location.pathname.indexOf('/chetan-portfolio/') === 0 ? '/chetan-portfolio/' : '/';
+      document.getElementById('home').href = base;
+    </script>
+  </body>
+</html>
