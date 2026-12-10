@@ -1,0 +1,169 @@
+/* Shared tokens, fonts and resets for every page. */
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
+@import '@fontsource/instrument-serif/latin-400.css';
+@import '@fontsource/instrument-serif/latin-400-italic.css';
+
+:root {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+
+  /* Light theme (Final — Minimal) */
+  --bg-page: #f6f6f4;
+  --bg-surface: #ffffff;
+  --bg-raised: #f0f0ee;
+  --bg-dark: #161616;
+  --line: #e6e6e3;
+  --line-strong: #d0d0cc;
+  --fg: #161616;
+  --fg-muted: #5c5c5c;
+  --fg-faint: #7a7a7a;
+  --fg-inverse: #f2f2f0;
+  --accent-signal: #ecece9;
+  --green: #1f9d55;
+  --grid-line: rgba(22, 22, 22, 0.035);
+  --row-hover: #fafaf8;
+  --btn-bg: #161616;
+  --btn-fg: #f2f2f0;
+  --shadow-card: 0 16px 40px rgba(18, 18, 20, 0.05);
+  --shadow-side: 0 12px 32px rgba(18, 18, 20, 0.06);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg-page: #111112;
+  --bg-surface: #19191a;
+  --bg-raised: #222223;
+  --bg-dark: #0a0a0b;
+  --line: #29292b;
+  --line-strong: #3a3a3c;
+  --fg: #f2f2f0;
+  --fg-muted: #a6a6a2;
+  --fg-faint: #7d7d7a;
+  --fg-inverse: #f2f2f0;
+  --accent-signal: #262627;
+  --grid-line: rgba(242, 242, 240, 0.03);
+  --row-hover: #1e1e1f;
+  --btn-bg: #f2f2f0;
+  --btn-fg: #161616;
+  --shadow-card: 0 16px 40px rgba(0, 0, 0, 0.35);
+  --shadow-side: 0 12px 32px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--fg);
+  background: var(--bg-page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, p {
+  margin: 0;
+  font-weight: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+svg.i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Small toast used for "Copied" feedback. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 50;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font: 500 13px/1 var(--font-sans);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+  transform: translate(-50%, 16px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.35s var(--ease-out), opacity 0.35s var(--ease-out);
+}
+
+.toast.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.15s !important;
+  }
+}
